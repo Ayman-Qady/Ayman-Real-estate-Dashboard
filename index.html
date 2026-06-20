@@ -187,7 +187,7 @@
                     <label class="form-label" style="text-align:center;">كلمة المرور</label>
                     <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" required>
                 </div>
-                <button type="submit" class="btn btn-primary">دخول آمن سحابياً 🛡️</button>
+                <button type="submit" class="btn btn-primary">دخول آمن محلياً 🛡️</button>
             </form>
         </div>
     </div>
@@ -199,8 +199,8 @@
             <div class="header-title">
                 <div class="logo">A</div>
                 <div>
-                    <h1>أيمن عقارات ✨ لوحة التحكم السحابية المحمية</h1>
-                    <p>النظام يقوم بالمزامنة الفورية مع قاعدة بيانات <b>Firebase Auth & Database</b></p>
+                    <h1>أيمن عقارات ✨ لوحة التحكم الذكية المحمية</h1>
+                    <p>النظام يقوم بحفظ البيانات تلقائياً على متصفحك الحالي (LocalStorage)</p>
                 </div>
             </div>
             <div class="header-date">
@@ -312,7 +312,7 @@
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 10px;">
                     <button type="button" class="btn btn-secondary btn-small" onclick="closePaymentModal()">إلغاء</button>
-                    <button type="submit" class="btn btn-success btn-small">إيداع الدفعة وتحديث السحاب 🚀</button>
+                    <button type="submit" class="btn btn-success btn-small">إيداع الدفعة وتحديث البيانات 🚀</button>
                 </div>
             </form>
             <h4 style="font-weight: 700; color: var(--ios-text-secondary); font-size: 0.9rem; margin-bottom: 10px;">🕒 سجل الدفعات السابقة</h4>
@@ -339,64 +339,77 @@
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:15px;">
                     <button type="button" class="btn btn-secondary" onclick="closeUnitModal()">تراجع</button>
-                    <button type="submit" class="btn btn-success" style="width:auto;">حفظ في Firebase</button>
+                    <button type="submit" class="btn btn-success" style="width:auto;">حفظ التغييرات</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Firebase Configuration & Login Control -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
-        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyDploUkvckxkC3ZTsxZzE1SS5aVoTbMDw8",
-            authDomain: "ayman-real-estate-dsahboard.firebaseapp.com",
-            projectId: "ayman-real-estate-dsahboard",
-            storageBucket: "ayman-real-estate-dsahboard.firebasestorage.app",
-            messagingSenderId: "3471566844384",
-            appId: "1:347156684384:web:ee3d5706bbea01de86ad05",
-            measurementId: "G-1X67HBFE97"
+    <!-- Local State Management & Authentication Control -->
+    <script>
+        // Local Credentials
+        const LOCAL_USER = {
+            email: "admin@ayman.com",
+            password: "12345678"
         };
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-        const auth = getAuth(app);
+        window.unitsData = [];
+        window.globalTransactions = [];
 
-        window.dbRef = db; window.fbSet = set; window.fbRef = ref; window.fbAuth = auth;
-
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
+        // Check authentication status on start
+        function checkAuthState() {
+            const session = localStorage.getItem('ayman_auth_session');
+            if (session === 'true') {
                 document.getElementById('loginOverlay').style.display = 'none';
                 document.getElementById('dashboardContainer').style.display = 'block';
-                
-                onValue(ref(db, 'ayman_realestate'), (snapshot) => {
-                    const data = snapshot.val();
-                    if(data) {
-                        if(data.unitsData) window.unitsData = data.unitsData;
-                        if(data.globalTransactions) window.globalTransactions = data.globalTransactions;
-                        window.updateDashboard();
-                    }
-                });
+                loadLocalData();
             } else {
                 document.getElementById('loginOverlay').style.display = 'flex';
                 document.getElementById('dashboardContainer').style.display = 'none';
             }
-        });
+        }
 
+        // Handle local authentication
         window.handleLogin = function(e) {
             e.preventDefault();
             const email = document.getElementById('loginEmail').value;
             const pass = document.getElementById('loginPassword').value;
-            signInWithEmailAndPassword(auth, email, pass)
-                .catch(err => alert("خطأ في بيانات الدخول: " + err.message));
+            
+            if (email === LOCAL_USER.email && pass === LOCAL_USER.password) {
+                localStorage.setItem('ayman_auth_session', 'true');
+                checkAuthState();
+            } else {
+                alert("خطأ في بيانات الدخول! يرجى استخدام الحساب الافتراضي.");
+            }
         };
 
         window.handleLogout = function() {
-            signOut(auth).catch(err => alert(err.message));
+            localStorage.removeItem('ayman_auth_session');
+            checkAuthState();
         };
+
+        // Handle JSON local storage sync
+        function loadLocalData() {
+            const storedData = localStorage.getItem('ayman_realestate_data');
+            if(storedData) {
+                try {
+                    const data = JSON.parse(storedData);
+                    window.unitsData = data.unitsData || [];
+                    window.globalTransactions = data.globalTransactions || [];
+                } catch(e) {
+                    console.error("Error structural parsing local data", e);
+                }
+            }
+            window.updateDashboard();
+        }
+
+        function saveStateAndTriggerExcel() { 
+            const state = {
+                unitsData: window.unitsData,
+                globalTransactions: window.globalTransactions
+            };
+            localStorage.setItem('ayman_realestate_data', JSON.stringify(state));
+        }
     </script>
 
     <script>
@@ -409,18 +422,6 @@
         let currentSimulatedIndex = 5; 
         let pieChart, lineChart;
 
-        window.unitsData = [];
-        window.globalTransactions = [];
-
-        function saveStateAndTriggerExcel() { 
-            if(window.dbRef && window.fbSet && window.fbRef) {
-                window.fbSet(window.fbRef(window.dbRef, 'ayman_realestate'), {
-                    unitsData: window.unitsData,
-                    globalTransactions: window.globalTransactions
-                }).catch(err => console.log("Firebase Save Error: ", err));
-            }
-        }
-        
         function formatCurrency(v) { return new Intl.NumberFormat('ar-EG').format(v) + ' ج.م'; }
         function getCurrentFormattedDateTime() { return new Date().toLocaleString('ar-EG', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }); }
 
@@ -611,6 +612,9 @@
             monthsTimeline.forEach((mKey, idx) => {
                 const opt = document.createElement('option'); opt.value = idx; opt.textContent = mKey.replace('_', ' '); if(idx === currentSimulatedIndex) opt.selected = true; simSelect.appendChild(opt);
             });
+            
+            // Execute state setup locally on initialization
+            checkAuthState();
         });
     </script>
 </body>
